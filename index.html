@@ -1124,46 +1124,43 @@ $("chatPhotoInput").addEventListener("change",event=>{
  else setAttachmentStatus("Фотография не выбрана.");
 });
 
-/* Отправка сообщения: сообщение и обновление чата сохраняются одной атомарной операцией */
+/* Быстрая отправка: сообщение сразу появляется локально, подтверждение сервера не блокирует кнопку. */
 async function sendMessage(){
- if(!currentUser||!currentChatId||sendingMessage)return;
+ if(!currentUser||!currentChatId)return;
 
- const text=$("messageInput").value.trim();
+ const input=$("messageInput");
+ const text=input.value.trim();
  if(!text)return;
 
  const userId=currentUser.uid;
  const chatId=currentChatId;
  const chatRef=db.collection("chats").doc(chatId);
  const messageRef=chatRef.collection("messages").doc();
- sendingMessage=true;
- $("sendMessageButton").disabled=true;
- setAttachmentStatus("Отправляю сообщение…");
+
+ const batch=db.batch();
+ batch.set(messageRef,{
+  senderId:userId,
+  text:text,
+  createdAt:firebase.firestore.FieldValue.serverTimestamp()
+ });
+ batch.set(chatRef,{
+  lastMessage:text,
+  lastMessageSenderId:userId,
+  updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+ },{merge:true});
+
+ // Firestore применяет запись локально сразу; кнопку можно нажимать снова.
+ const sendPromise=batch.commit();
+ input.value="";
+ if(currentChatId===chatId)setAttachmentStatus("");
 
  try{
-  const batch=db.batch();
-  batch.set(messageRef,{
-   senderId:userId,
-   text:text,
-   createdAt:firebase.firestore.FieldValue.serverTimestamp()
-  });
-  batch.set(chatRef,{
-   lastMessage:text,
-   lastMessageSenderId:userId,
-   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-  },{merge:true});
-  await batch.commit();
-
-  if(currentChatId===chatId&&$("messageInput").value.trim()===text){
-   $("messageInput").value="";
-  }
-  if(currentChatId===chatId)setAttachmentStatus("Сообщение отправлено ✓");
+  await sendPromise;
  }catch(error){
   console.error("Ошибка отправки сообщения",error);
+  if(currentChatId===chatId&&input.value.trim()==="")input.value=text;
   const reason=[error&&error.code,error&&error.message].filter(Boolean).join(" — ");
-  setAttachmentStatus("Не удалось отправить сообщение: "+(reason||"проверь интернет и попробуй ещё раз"),true);
- }finally{
-  sendingMessage=false;
-  $("sendMessageButton").disabled=false;
+  if(currentChatId===chatId)setAttachmentStatus("Не удалось отправить сообщение: "+(reason||"проверь интернет и попробуй ещё раз"),true);
  }
 }
 
