@@ -136,6 +136,10 @@ button:disabled{opacity:.55}
 #closePhotoViewer{background:#fff;border:1px solid #ddd;color:#222}
 @media(min-width:700px){#searchSection{border-color:#e8e8e8!important}}
 
+/* Компактная панель отправки для телефонов */
+.composer{min-height:54px;padding:5px 8px;gap:7px}
+.composer input{height:42px;min-height:42px;max-height:42px;padding:0 13px}
+.composer button{width:42px;min-width:42px;height:42px;min-height:42px;max-height:42px;flex:0 0 42px}
 </style>
 <style>
 /* Современные контурные значки нижней панели YOR */
@@ -1164,14 +1168,11 @@ async function sendMessage(){
  }
 }
 
-// Не переводим фокус с поля ввода на кнопку отправки на телефонах.
+// Простая отправка по нажатию: не отменяем touch/pointer события,
+// иначе мобильный браузер может не сформировать click.
 const messageInput=$("messageInput");
 const sendButton=$("sendMessageButton");
-["pointerdown","mousedown","touchstart"].forEach(type=>{
- sendButton.addEventListener(type,event=>event.preventDefault(),{passive:false});
-});
 sendButton.addEventListener("click",()=>{
- if(document.activeElement!==messageInput)messageInput.focus({preventScroll:true});
  sendMessage();
 });
 $("messageInput").addEventListener("keydown",event=>{
